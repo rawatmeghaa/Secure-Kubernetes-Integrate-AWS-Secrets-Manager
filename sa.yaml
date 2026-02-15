@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: demo-backend-service-account
+  namespace: demo-backend
+  annotations:
+    eks.amazonaws.com/role-arn: arn:aws:iam::361769562310:role/SecretsManagerReadPolicy

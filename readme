@@ -1,0 +1,87 @@
+https://serverpundits.com/kubernetes-integrate-aws-secrets-manager/
+
+
+
+1. create cluster 
+
+
+2.create secrets type
+On the Choose Secret type page, choose Other type of secret
+
+In Key/value pairs, either enter your secret in JSON Key/value pairs 
+On the Configure secret page, Enter a descriptive Secret name and Description.
+like : demo-backend-staging
+
+
+
+3.create policy 
+
+policyname : SecretsManagerReadPolicy
+
+{
+    "Version": "2012-10-17",
+    "Statement": [
+        {
+            "Sid": "AllowReadDemoBackendStagingSecret",
+            "Effect": "Allow",
+            "Action": [
+                "secretsmanager:DescribeSecret",
+                "secretsmanager:GetSecretValue"
+            ],
+            "Resource": "arn:aws:secretsmanager:ap-south-1:361769562310:secret:demo-backend-staging-yZgQsY"
+        }
+    ]
+}
+
+
+4.craete iam role
+
+attach to sa 
+
+5 . create sa role , 
+
+
+
+6.Install the Secrets Store CSI Driver and AWS Provider
+
+helm repo add secrets-store-csi-driver https://kubernetes-sigs.github.io/secrets-store-csi-driver/charts
+helm repo update
+helm install csi-secrets-store secrets-store-csi-driver/secrets-store-csi-driver --namespace demo-backend --set syncSecret.enabled=true --set enableSecretRotation=true --set rotationPollInterval="2m"
+
+
+7.
+kubectl apply -f https://raw.githubusercontent.com/aws/secrets-store-csi-driver-provider-aws/main/deployment/aws-provider-installer.yaml
+
+
+
+8. secretproviderclass
+1️ Fetches secrets from AWS Secrets Manager
+2️ Mounts them into the Pod filesystem (via CSI volume)
+3️ Optionally syncs them into a Kubernetes Secret
+
+
+apiVersion: secrets-store.csi.x-k8s.io/v1
+kind: SecretProviderClass
+metadata:
+  name: demo-backend-secrets         #Referenced by the Pod
+  namespace: demo-backend
+spec:
+  provider: aws
+  parameters:
+    objects: |
+      - objectName: <SECRET_NAME_ARN>  #<SECRET_NAME_ARN>
+        objectType: "secretsmanager"
+        versionStage: "AWSCURRENT"
+        jmesPath:                       #(Extracting values from JSON secret)  ==/mnt/secrets/DB_USER
+          - path: "DB_USER"
+            objectAlias: "DB_USER"
+          - path: "DB_PASSWORD"
+            objectAlias: "DB_PASSWORD"
+  secretObjects:                        #Sync external secrets into a Kubernetes Secret
+      - secretName: demo-backend-secrets
+        type: Opaque
+        data:
+          - objectName: "DB_USER"
+            key: "DB_USER"
+          - objectName: "DB_PASSWORD"
+            key: "DB_PASSWORD"
